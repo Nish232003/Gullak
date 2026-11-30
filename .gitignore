@@ -9,3 +9,4 @@ data/photos/
 *.egg-info/
 data/raw/
 *.db
+data/bench/ocr_cache/
