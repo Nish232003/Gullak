@@ -2,7 +2,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?logo=fastapi&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-23%20Passing-2ea44f)
+![Tests](https://img.shields.io/badge/Tests-32%20Passing-2ea44f)
 ![Languages](https://img.shields.io/badge/Languages-6%20Supported-orange)
 
 Small shopkeepers record sales in handwritten registers and keep paper wholesale bills, leaving them to estimate their daily profit instead of knowing it. **Gullak** turns photos of those registers and bills into accurate daily profit, top-selling items, and clear restock guidance in the owner's chosen language — built for retail, wholesale, pharmacy, hardware, grocery, and general stores.
@@ -51,11 +51,28 @@ python -m gullak.pipeline.runner --days 30
 ### Run Tests & Start the API
 
 ```powershell
-# Run the full test suite (23 tests)
-pytest -v                               # Run full test suite (23 tests)
+# Run the full test suite (32 tests)
+pytest -v                               # Run full test suite (32 tests)
 uvicorn gullak.api.app:app --reload     # Start API (docs at http://127.0.0.1:8000/docs)
 # Optional: set GEMINI_API_KEY for live Vision OCR via auto_extract=true on /ingest/photo
 ```
+
+### Keep Data Between Restarts
+
+Without a database the API keeps everything in memory. Set `GULLAK_DATABASE_URL` to persist shops, catalogs, stock lots, sales, bills and the review queue:
+
+```powershell
+# SQLite file (no setup)
+$env:GULLAK_DATABASE_URL = "sqlite:///data/gullak.db"
+
+# or Postgres
+docker compose up -d postgres
+$env:GULLAK_DATABASE_URL = "postgresql://kirana:kirana@localhost:5432/kirana"
+
+uvicorn gullak.api.app:app --reload
+```
+
+Every change saves the affected shop in one transaction, in `app_*` tables kept separate from the analytics star schema in `sql/schema.sql`. Current limits: run a single API process, and each save rewrites that shop's rows, which is fine for a few shops but not for large histories.
 
 ### Generate Synthetic Data & Handwriting Kit
 
@@ -157,5 +174,5 @@ Verified with `pytest -v` (**23/23 passing**) and `python -m gullak.pipeline.run
 │   │   ├── store.py            # Multi-tenant store & lineage tracking
 │   │   └── runner.py           # Synthetic replay & handwriting kit benchmark CLI
 │   └── synth/                  # Synthetic shop simulator & handwriting kit generator
-└── tests/                      # Unit, API, and end-to-end test suite (20 tests)
+└── tests/                      # Unit, API, and end-to-end test suite (32 tests)
 ```

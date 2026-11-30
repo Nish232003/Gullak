@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -53,9 +54,10 @@ def create_app(
     raw_dir: Path | None = None,
     seed_reference: bool = True,
     extractor: GeminiVisionExtractor | None = None,
+    db_url: str | None = None,
 ) -> FastAPI:
     app = FastAPI(title="Gullak API", version="0.1.0")
-    store = GullakStore(raw_dir=raw_dir, seed_reference=seed_reference)
+    store = GullakStore(raw_dir=raw_dir, seed_reference=seed_reference, db_url=db_url or os.getenv("GULLAK_DATABASE_URL"))
     ocr = extractor or GeminiVisionExtractor(
         cache_dir=(raw_dir / "_ocr_cache") if raw_dir else None
     )

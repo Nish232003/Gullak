@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import functools
 import hashlib
+import threading
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -58,10 +60,25 @@ class PurchaseLineRecord:
     source_line_no: int
 
 
-class GullakStore:
-    """Multi-tenant in-memory + raw-disk store implementing Gullak's 10-stage pipeline."""
+def _synchronized(save_shop_arg: str | None = None):
+    def wrap(fn):
+        @functools.wraps(fn)
+        def inner(self, *args, **kwargs):
+            with self._lock:
+                result = fn(self, *args, **kwargs)
+                if save_shop_arg and self.db is not None:
+                    shop_id = self._shop_for_save(fn.__name__, save_shop_arg, args, kwargs, result)
+                    if shop_id in self.shops:
+                        self.db.save_shop(self, shop_id)
+                return result
+        return inner
+    return wrap
 
-    def __init__(self, raw_dir: Path | None = None, seed_reference: bool = True) -> None:
+
+class GullakStore:
+    """Multi-tenant store implementing Gullak's pipeline; in memory, optionally persisted to a SQL database."""
+
+    def __init__(self, raw_dir: Path | None = None, seed_reference: bool = True, db_url: str | None = None) -> None:
         self.raw_dir = raw_dir
         self.seed_reference = seed_reference
         self.shops: dict[str, ShopProfile] = {}
@@ -75,11 +92,28 @@ class GullakStore:
         self.review_queue: dict[str, ReviewQueueEntry] = {}
         self.pending_bills: dict[str, dict[str, Any]] = {}
         self._seq = 0
+        self._lock = threading.RLock()
+        self.db = None
+        if db_url:
+            from gullak.pipeline.persist import Persistence
+            self.db = Persistence(db_url)
+            self.db.load_into(self)
+
+    def _shop_for_save(self, name: str, arg: str, args: tuple, kwargs: dict, result: Any) -> str | None:
+        if arg == "page":
+            page = kwargs.get("page", args[0] if args else None)
+            return page.shop_id
+        if arg == "bill_id":
+            return self.pending_bills[kwargs.get("bill_id", args[0] if args else None)]["shop_id"]
+        if arg == "review_id":
+            return self.review_queue[kwargs.get("review_id", args[0] if args else None)].shop_id
+        return kwargs.get("shop_id", args[0] if args else None)
 
     def _next_id(self, prefix: str) -> str:
         self._seq += 1
         return f"{prefix}-{self._seq:06d}"
 
+    @_synchronized('shop_id')
     def create_shop(
         self,
         shop_id: str,
@@ -109,6 +143,7 @@ class GullakStore:
         self.sales.setdefault(shop_id, [])
         return profile
 
+    @_synchronized('shop_id')
     def set_shop_language(self, shop_id: str, language: str) -> ShopProfile:
         shop = self._ensure_shop(shop_id)
         if language not in SUPPORTED_LANGUAGES:
@@ -116,11 +151,13 @@ class GullakStore:
         shop.language = language
         return shop
 
+    @_synchronized('shop_id')
     def add_shop_item(self, shop_id: str, item: CatalogItem) -> CatalogItem:
         self._ensure_shop(shop_id)
         self.matchers[shop_id].add_item(item)
         return item
 
+    @_synchronized('shop_id')
     def add_shop_alias(self, shop_id: str, alias_text: str, item_id: str) -> None:
         self._ensure_shop(shop_id)
         self.matchers[shop_id].add_alias(alias_text, item_id)
@@ -130,6 +167,7 @@ class GullakStore:
             return self.create_shop(shop_id=shop_id, user_id="default-user", name=shop_id)
         return self.shops[shop_id]
 
+    @_synchronized('shop_id')
     def ingest_photo(self, shop_id: str, kind: PhotoKind, content: bytes, filename: str = "photo.jpg") -> tuple[RawImageRecord, bool]:
         """Store raw photo immutably by SHA-256 content hash. Returns (record, is_duplicate)."""
         self._ensure_shop(shop_id)
@@ -174,6 +212,7 @@ class GullakStore:
                         prices.setdefault(it.name_en.lower(), []).append(unit_p)
         return {k: sum(v) / len(v) for k, v in prices.items() if v}
 
+    @_synchronized('page')
     def process_extracted_page(self, page: ExtractedPage) -> dict[str, Any]:
         """Run validation gates -> item matching -> FIFO costing or review queue."""
         self._ensure_shop(page.shop_id)
@@ -275,6 +314,7 @@ class GullakStore:
             costed_out.append(record)
         return costed_out
 
+    @_synchronized('bill_id')
     def approve_bill(
         self,
         bill_id: str,
@@ -341,6 +381,7 @@ class GullakStore:
             self.raw_images[raw_key].status = "processed"
         return {"bill_id": bill_id, "status": "approved", "lots_created": len(lots_created)}
 
+    @_synchronized('review_id')
     def resolve_review(
         self,
         review_id: str,
@@ -360,6 +401,7 @@ class GullakStore:
         )
         return self.process_extracted_page(page)
 
+    @_synchronized(None)
     def get_daily_summary(
         self,
         shop_id: str,
@@ -452,6 +494,8 @@ class GullakStore:
             "lines_total": mart.lines_total,
             "lines_unmatched": mart.lines_unmatched,
             "cost_missing_lines": mart.cost_missing_lines,
+            "sales_cost_missing": mart.sales_cost_missing,
+            "profit_complete": mart.cost_missing_lines == 0,
             "best_sellers": [
                 {
                     "item_id": b.item_id,
@@ -464,6 +508,7 @@ class GullakStore:
             "advice": advice.to_dict(),
         }
 
+    @_synchronized(None)
     def get_lineage(self, shop_id: str, sale_line_id: str) -> dict[str, Any] | None:
         """Trace a sale line's profit back to its source photo hash, line number, and FIFO lots."""
         for line in self.sales.get(shop_id, []):

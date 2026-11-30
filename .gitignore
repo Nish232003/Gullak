@@ -6,3 +6,6 @@ data/synthetic/
 data/handwriting_kit/
 data/photos/
 .env
+*.egg-info/
+data/raw/
+*.db

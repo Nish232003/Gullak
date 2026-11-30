@@ -42,6 +42,7 @@ class DailyProfitMart:
     lines_unmatched: int
     cost_missing_lines: int
     profit_excluded_lines: int = 0
+    sales_cost_missing: float = 0.0
     best_sellers: list[BestSeller] = field(default_factory=list)
 
 
@@ -129,6 +130,8 @@ def compute_daily_mart(
     day_lines = [l for l in costed_lines if l.shop_id == shop_id and l.sale_date == target_date]
     total_sales = 0.0
     total_cogs = 0.0
+    total_profit = 0.0
+    sales_cost_missing = 0.0
     cost_missing_lines = 0
     by_item: dict[str, dict[str, float]] = {}
 
@@ -136,12 +139,12 @@ def compute_daily_mart(
         total_sales += line.amount
         if line.cost_status == "cost_missing" or line.cogs is None:
             cost_missing_lines += 1
-            item_cogs = 0.0
+            sales_cost_missing += line.amount
             item_profit = 0.0
         else:
-            item_cogs = line.cogs
             item_profit = line.amount - line.cogs
-            total_cogs += item_cogs
+            total_cogs += line.cogs
+            total_profit += item_profit
 
         agg = by_item.setdefault(line.item_id, {"qty": 0.0, "revenue": 0.0, "profit": 0.0})
         agg["qty"] += line.qty
@@ -167,9 +170,11 @@ def compute_daily_mart(
         date=target_date,
         sales=round(total_sales, 2),
         cost_of_goods=round(total_cogs, 2),
-        profit=round(total_sales - total_cogs, 2),
+        profit=round(total_profit, 2),
         lines_total=len(day_lines) + lines_unmatched,
         lines_unmatched=lines_unmatched,
         cost_missing_lines=cost_missing_lines,
+        profit_excluded_lines=cost_missing_lines,
+        sales_cost_missing=round(sales_cost_missing, 2),
         best_sellers=best,
     )

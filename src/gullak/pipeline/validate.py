@@ -9,15 +9,17 @@ from gullak.pipeline.contracts import (
     ValidationResult,
 )
 
-DEVANAGARI_TO_ASCII = str.maketrans("०१२३४५६७८९", "0123456789")
+INDIC_DIGIT_ZEROS = (0x0966, 0x09E6, 0x0A66, 0x0AE6, 0x0B66, 0x0BE6, 0x0C66, 0x0CE6, 0x0D66)
+INDIC_TO_ASCII = str.maketrans({chr(zero + i): str(i) for zero in INDIC_DIGIT_ZEROS for i in range(10)})
+DEVANAGARI_TO_ASCII = INDIC_TO_ASCII
 _LINE_PATTERN = re.compile(
     r"^\s*(?P<name>.+?)\s+(?P<qty>\d+(?:\.\d+)?)\s*(?P<unit>[^\d\s]+)\s+(?P<amount>\d+(?:\.\d+)?)\s*$"
 )
 
 
 def normalize_digits(text: str) -> str:
-    """Convert Devanagari digits (०१२३...) to ASCII digits (0123...)."""
-    return text.translate(DEVANAGARI_TO_ASCII)
+    """Convert Indic digits (Devanagari, Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam) to 0-9."""
+    return text.translate(INDIC_TO_ASCII)
 
 
 def parse_register_text(line: ExtractedLine) -> ExtractedLine:
