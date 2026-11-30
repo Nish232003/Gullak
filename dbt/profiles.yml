@@ -1,0 +1,12 @@
+gullak:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: localhost
+      user: kirana
+      password: kirana
+      port: 5432
+      dbname: kirana
+      schema: public
+      threads: 4

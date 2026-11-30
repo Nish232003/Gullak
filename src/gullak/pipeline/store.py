@@ -21,6 +21,7 @@ from gullak.pipeline.contracts import (
 from gullak.pipeline.costing import CostedSaleLine, DailyProfitMart, allocate_fifo, compute_daily_mart, update_price_scd2
 from gullak.pipeline.matching import CatalogItem, ItemMatcher
 from gullak.pipeline.validate import validate_page
+from gullak.infra.repository import StoreRepository
 
 
 @dataclass

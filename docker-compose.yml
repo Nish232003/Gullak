@@ -2,12 +2,53 @@ services:
   postgres:
     image: postgres:16
     environment:
-      POSTGRES_USER: kirana
-      POSTGRES_PASSWORD: kirana
-      POSTGRES_DB: kirana
+      POSTGRES_USER: ${POSTGRES_USER:-kirana}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kirana}
+      POSTGRES_DB: ${POSTGRES_DB:-kirana}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kirana -d kirana"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-gullak}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-gullak123}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+
+  prefect:
+    image: prefecthq/prefect:3-latest
+    command: prefect server start --host 0.0.0.0
+    ports:
+      - "4200:4200"
+
+  metabase:
+    image: metabase/metabase:latest
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_DBNAME: ${POSTGRES_DB:-kirana}
+      MB_DB_PORT: 5432
+      MB_DB_USER: ${POSTGRES_USER:-kirana}
+      MB_DB_PASS: ${POSTGRES_PASSWORD:-kirana}
+      MB_DB_HOST: postgres
+
 volumes:
   pgdata:
+  miniodata:

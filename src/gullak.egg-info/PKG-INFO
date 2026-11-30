@@ -5,5 +5,16 @@ Summary: Profit, loss and forecasts for handwritten kirana registers
 Requires-Python: >=3.11
 Requires-Dist: pandas>=2.2
 Requires-Dist: numpy>=1.26
+Requires-Dist: fastapi>=0.115
+Requires-Dist: pydantic>=2.7
+Requires-Dist: rapidfuzz>=3.9
+Requires-Dist: uvicorn>=0.30
+Requires-Dist: python-multipart>=0.0.9
+Requires-Dist: google-genai>=3.2.0
+Requires-Dist: duckdb>=1.1
+Requires-Dist: psycopg[binary]>=3.2
+Requires-Dist: boto3>=1.35
+Requires-Dist: prefect>=3.0
 Provides-Extra: dev
 Requires-Dist: pytest>=8; extra == "dev"
+Requires-Dist: httpx>=0.27; extra == "dev"

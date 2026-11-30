@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: mart_daily_profit
+    description: "Daily shop P&L derived from FIFO sale lot allocations"
+    columns:
+      - name: shop_id
+        tests:
+          - not_null
+      - name: sale_date
+        tests:
+          - not_null
+      - name: sales
+        tests:
+          - not_null
+      - name: cost_of_goods
+        tests:
+          - not_null
+      - name: profit
+        tests:
+          - not_null

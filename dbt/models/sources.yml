@@ -1,0 +1,13 @@
+version: 2
+
+sources:
+  - name: gullak_raw
+    schema: public
+    tables:
+      - name: shops
+      - name: items
+      - name: stock_lots
+      - name: fct_purchases
+      - name: fct_sales
+      - name: sale_lot_allocations
+      - name: item_price_history

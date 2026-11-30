@@ -41,6 +41,7 @@ class DailyProfitMart:
     lines_total: int
     lines_unmatched: int
     cost_missing_lines: int
+    profit_excluded_lines: int = 0
     best_sellers: list[BestSeller] = field(default_factory=list)
 
 
